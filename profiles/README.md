@@ -13,7 +13,7 @@ The Dell path uses the removable ARM64 GRUB loader, an EFI shell, Dell startup s
 | 5 | XPSPREV.NSH | Original kernel with both DSP drivers blocked and the current root |
 | 6 | XPSBATT.NSH | Earlier audio trial |
 
-The original four profiles remain intact. Positions one and three have been built, installed and verified on disk. They still require physical boot tests. No process automatically starts inference. A failed daily startup should be followed by position two. Use position three for root or module damage. A firmware file browser can also open the mirror at `EFI/DellLinux/bootaa64.efi` or the retained original at `EFI/XPSOriginal/BOOTAA64.EFI` on the reference installation. Keep the external recovery USB and an independent data backup. These local copies share one SSD.
+The original four profiles remain intact. Position one booted on the reference laptop with the installed Btrfs root and both DSPs attached. Battery reporting, audio routes, FastRPC isolation at login and the update preflight passed. Position three has been verified on disk and still needs its first physical boot. No process automatically starts inference. A failed daily startup should be followed by position two. Use position three for root or module damage. A firmware file browser can also open the mirror at `EFI/DellLinux/bootaa64.efi` or the retained original at `EFI/XPSOriginal/BOOTAA64.EFI` on the reference installation. Keep the external recovery USB and an independent data backup. These local copies share one SSD.
 
 ## Building and provisioning
 
