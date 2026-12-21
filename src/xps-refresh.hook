@@ -1,0 +1,15 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = linux-omarchy
+Target = limine
+Target = omarchy-boot
+Target = omarchy-boot-systemd
+Target = systemd
+Target = limine-mkinitcpio-hook
+
+[Action]
+Description = Refresh Dell XPS boot files
+When = PostTransaction
+Exec = /usr/bin/bash /usr/local/lib/xps9345/refresh

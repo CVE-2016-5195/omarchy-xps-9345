@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+dir=/run/dell-preflight-keyring
+mkdir -m700 "$dir"
+trap 'gpgconf --homedir "$dir" --kill all || :' EXIT
+pacman-key --gpgdir "$dir" --init
+pacman-key --gpgdir "$dir" --populate archlinux omarchy archlinuxarm
+pacman-key --gpgdir "$dir" --list-keys >/dev/null
+# Use the same signed ARM package and trust criteria as the ISO's post-install check.
+signatures=(/var/cache/omarchy/mirror/offline/archlinuxarm-keyring-*.pkg.tar.*.sig)
+sig=${signatures[-1]}
+test -s "$sig"
+gpg --homedir "$dir" --batch --no-permission-warning --status-fd 1 --verify "$sig" "${sig%.sig}" >/run/dell-keyring.status
+grep -q '^\[GNUPG:\] VALIDSIG ' /run/dell-keyring.status
+grep -Eq '^\[GNUPG:\] TRUST_(FULLY|ULTIMATE)( |$)' /run/dell-keyring.status
+echo 'Arch Linux ARM keyring signature and trust verified.'

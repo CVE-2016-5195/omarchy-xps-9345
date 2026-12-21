@@ -1,0 +1,82 @@
+#!/usr/bin/ash
+# SPDX-License-Identifier: GPL-2.0-only
+
+export PATH='/usr/local/sbin:/usr/local/bin:/usr/bin'
+
+udevd_running=0
+mount_handler=default_mount_handler
+init=/sbin/xps-live-only
+rd_logmask=0
+
+. /init_functions
+
+mount_setup
+
+# parse the kernel command line
+parse_cmdline </proc/cmdline
+
+# setup logging as early as possible
+rdlogger_start
+
+disablehooks="$(getarg disablehooks)"
+# busybox ash supports string replacements
+# shellcheck disable=SC3060
+for d in ${disablehooks//,/ }; do
+    [ -e "/hooks/$d" ] && chmod 644 "/hooks/$d"
+done
+
+# shellcheck disable=SC1091
+. /config
+
+# We rely on word splitting
+# shellcheck disable=SC2086
+run_hookfunctions 'run_earlyhook' 'early hook' udev
+
+if [ -n "$earlymodules$MODULES" ]; then
+    # busybox ash supports string replacements
+    # shellcheck disable=SC3060,SC2086
+    modprobe -qab ${earlymodules//,/ } $MODULES
+fi
+
+# We rely on word splitting
+# shellcheck disable=SC2086
+echo "Dell | Starting USB drivers"
+run_hookfunctions 'run_hook' 'hook' udev archiso
+
+
+stop() {
+    echo "XPS STOP. $*"
+    echo "Installer did not start. Photograph this message."
+    while :; do sleep 60; done
+}
+launch_interactive_shell() { stop "Cannot open the USB"; }
+echo "Dell Omarchy | Loading installer and recovery environment"
+dmesg | grep 'CPU(s) started at EL' > /run/xps-level
+m=/run/archiso/bootmnt
+a=$m/arch/aarch64
+_mnt_dev "$archisodevice" "$m" -r defaults,nosuid,nodev,noexec,umask=0077
+[ -f "$m/boot/2026-12-02-14-04-47-00.uuid" ] || stop "Wrong USB"
+grep -q ' /run/archiso/bootmnt [^ ]* ro,' /proc/mounts || stop "Unexpected writable media"
+. /hooks/omarchy_try
+mount_image "$a/omarchy-root.sfs" || stop "Root image"
+air=/run/archiso/airootfs
+cow=/run/archiso/cowspace
+mkdir -p "$air" "$cow/upper" "$cow/work" /sysroot
+mount -t squashfs -o ro,loop "$a/airootfs.sfs" "$air" || stop "Installer image"
+mount -t overlay -o "lowerdir=$air:/run/omarchy-root/image,upperdir=$cow/upper,workdir=$cow/work,index=off" airootfs /sysroot || stop "RAM overlay"
+units=/sysroot/etc/systemd/system
+# The normal configurator, automatic entry and live DSP service are not part of this session.
+for unit in getty@tty1.service serial-getty@ttyAMA0.service omarchy-live-dsp.service omarchy-target-keyring-early.service; do
+    ln -sf /dev/null "$units/$unit" || stop "Could not mask $unit"
+done
+test -f /sysroot/root/.automated_script.sh || stop "Wrong installer image"
+printf '#!/bin/sh\nexit 1\n' > /sysroot/root/.automated_script.sh || stop "Wizard guard"
+mkdir -p /sysroot/opt/xps "$units/multi-user.target.wants"
+cp -r /xps/. /sysroot/opt/xps/ || stop "No installer payload"
+cp /xps/session.service "$units/xps.service" || stop "Missing service"
+ln -s ../xps.service "$units/multi-user.target.wants/xps.service" || stop "Entry missing"
+echo "Starting protected installer console"
+init=/usr/lib/systemd/systemd
+run_hookfunctions 'run_cleanuphook' 'cleanup hook' $CLEANUPHOOKS
+rdlogger_stop
+exec env -i "TERM=$TERM" /usr/bin/switch_root /sysroot "$init" "$@"

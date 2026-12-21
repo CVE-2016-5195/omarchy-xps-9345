@@ -1,0 +1,68 @@
+#!/bin/bash
+# Called only from the USB session on the newly installed root and its own ESP.
+set -euo pipefail
+cd /opt/xps
+w=/run/xps-build
+k=$(uname -r)
+esp=/mnt/boot
+test "$(findmnt -rn -o SOURCE -M "$esp")" = /dev/nvme0n1p1
+test "$(findmnt -rn -o FSTYPE -M "$esp")" = vfat
+test "$(findmnt -rn -o FSTYPE -M /mnt)" = btrfs
+test "$(findmnt -rn -o FSROOT -M /mnt)" = /@
+root_device=$(findmnt -rn -o SOURCE -M /mnt | cut -d'[' -f1)
+node=$(basename "$(readlink -f "$root_device")")
+[[ "$node" =~ ^dm-[0-9]+$ ]]
+test -e "/sys/class/block/$node/slaves/nvme0n1p2"
+mapper=/dev/mapper/$(cat "/sys/class/block/$node/dm/name")
+test "$(readlink -f "$mapper")" = "/dev/$node"
+uuid=$(cryptsetup luksUUID /dev/nvme0n1p2)
+test -s /mnt/etc/fstab
+test -x /mnt/usr/lib/systemd/systemd
+test -e /mnt/usr/lib/modules/"$k"/modules.dep
+test -d /mnt/etc/pacman.d/gnupg
+test -s "$esp"/EFI/BOOT/BOOTAA64.EFI
+test -s "$w/GRUB.EFI"
+test "$(df -B1 --output=avail "$esp" | tail -1)" -gt "$(( $(stat -c %s "$w/boot.efi") * 2 + 134217728 ))"
+# Independently verify that the owner's actual passphrase unlocks this new LUKS device.
+python3 - <<'PY'
+import json,subprocess
+from pathlib import Path
+key=json.loads(Path('/root/user_credentials.json').read_text())['encryption_password']
+subprocess.run(['cryptsetup','open','--test-passphrase','--key-file=-','/dev/nvme0n1p2'],input=key.encode(),check=True)
+PY
+bash pack "$w" "$k" "$uuid" "${mapper##*/}"
+d=$esp/XPSBOOT
+mkdir "$d"
+mkdir -p "$esp/XPSRAM" "$esp/EFI/DellLinux"
+cp "$esp/EFI/BOOT/BOOTAA64.EFI" "$d/stock.efi"
+cp "$w/GRUB.EFI" "$esp/EFI/DellLinux/bootaa64.efi"
+if [[ -d "$esp/loader" ]]; then
+    mkdir -p "$esp/loader/entries"
+    printf 'title Omarchy - Dell 64 GB\nefi /EFI/DellLinux/bootaa64.efi\n' > "$esp/loader/entries/xps9345.conf"
+fi
+cp "$w/boot.efi" "$d/boot.efi"
+cp "$w/boot.efi" "$d/previous.efi"
+cp "$w/shellaa64.efi" "$d/"
+cp "$w/slbounce.efi" "$esp/XPSRAM/"
+cp "$w/tcblaunch.exe" "$esp/"
+cp XPSMAIN.NSH XPSPREV.NSH "$esp/"
+printf '%s\n' "$uuid" > "$d/INTERNAL.TAG"
+for pair in "boot.efi $d/boot.efi" "boot.efi $d/previous.efi" "GRUB.EFI $esp/EFI/DellLinux/bootaa64.efi" "shellaa64.efi $d/shellaa64.efi" "slbounce.efi $esp/XPSRAM/slbounce.efi" "tcblaunch.exe $esp/tcblaunch.exe"; do
+    cmp "$w/${pair%% *}" "${pair#* }"
+done
+test -s /mnt/etc/os-release || test -s /mnt/usr/lib/os-release
+dst=/mnt/usr/local/lib/xps9345
+mkdir -p "$dst" /mnt/etc/pacman.d/hooks
+cp pack bootfiles modules osrel base-args dell.dtb dell.cfg refresh "$dst/"
+printf '%s\n' "${mapper##*/}" > "$dst/mapper"
+printf '%s\n' "$k" > "$dst/kernel"
+printf '%s\n' "$uuid" > "$dst/uuid"
+cp xps-refresh.hook /mnt/etc/pacman.d/hooks/zzzz-xps9345.hook
+cp "$w/GRUB.EFI" "$esp/EFI/BOOT/XPS.NEW"
+cmp "$w/GRUB.EFI" "$esp/EFI/BOOT/XPS.NEW"
+sync
+mv -f "$esp/EFI/BOOT/XPS.NEW" "$esp/EFI/BOOT/BOOTAA64.EFI"
+sync
+cmp "$w/GRUB.EFI" "$esp/EFI/BOOT/BOOTAA64.EFI"
+echo "Verified LUKS passphrase, Btrfs root and installed EFI files."
+install -m 0644 /opt/xps/POSTINSTALL.md "$dst/POSTINSTALL.md"

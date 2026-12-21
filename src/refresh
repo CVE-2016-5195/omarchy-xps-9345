@@ -1,0 +1,38 @@
+#!/bin/bash
+# Preserve the Dell entry if Limine reinstalls the removable loader.
+set -euo pipefail
+cd /usr/local/lib/xps9345
+mountpoint -q /boot
+cmp uuid /boot/XPSBOOT/INTERNAL.TAG
+grub=/boot/EFI/DellLinux/bootaa64.efi
+test -s "$grub"
+if ! cmp -s "$grub" /boot/EFI/BOOT/BOOTAA64.EFI; then
+    cp "$grub" /boot/EFI/BOOT/XPS.NEW
+    cmp "$grub" /boot/EFI/BOOT/XPS.NEW
+    mv -f /boot/EFI/BOOT/XPS.NEW /boot/EFI/BOOT/BOOTAA64.EFI
+fi
+# Rebuild only for a changed kernel. Leave current and previous loaders intact on build failure.
+for file in /usr/lib/modules/*/pkgbase; do
+    grep -qx linux-omarchy "$file" || continue
+    moddir=${file%/*}
+    k=${moddir##*/}
+    test "$k" != "$(cat kernel)" || continue
+    echo "Preparing Dell EFI image for $k. Keep the rescue USB available."
+    work=$(mktemp -d /var/tmp/xpsboot.XXXXXXXXXX)
+    trap 'rm -f -- "$work"/{GRUB.EFI,init.conf,linux,initrd,list,boot.efi}; rmdir "$work" || true' EXIT
+    cp "$moddir/vmlinuz" "$work/linux"
+    cp "$grub" "$work/GRUB.EFI"
+    bash bootfiles "$work" "$k"
+    bash pack "$work" "$k" "$(cat uuid)" "$(cat mapper)"
+    d=/boot/XPSBOOT
+    cp "$work/boot.efi" "$d/staged.efi"
+    cmp "$work/boot.efi" "$d/staged.efi"
+    sync
+    cp "$d/boot.efi" "$d/last.tmp"
+    cmp "$d/boot.efi" "$d/last.tmp"
+    mv -f "$d/last.tmp" "$d/previous.efi"
+    mv -f "$d/staged.efi" "$d/boot.efi"
+    echo "$k" >kernel
+    sync
+    break
+done

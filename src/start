@@ -1,0 +1,85 @@
+#!/bin/bash
+set -euo pipefail
+cd /opt/xps
+umask 077
+export LC_ALL=C.UTF-8
+phase="Starting checks"
+approved=no
+done_ok=no
+finish_screen(){
+    trap - EXIT INT TERM
+    set +e
+    sync
+    echo
+    if [[ $done_ok == yes ]]; then
+        echo "OMARCHY INSTALLED. Dell EFI files and encrypted root checked."
+        echo "Reboot, remove the USB at the Dell logo and unlock with your password."
+        echo "If needed, use F12 and choose the internal UEFI disk."
+    else
+        echo "STOP - $phase"
+        if [[ $approved == no ]]; then
+            echo "Installer never started. Windows was not erased by this session."
+        else
+            echo "Installation incomplete. The disk may already have changed."
+            echo "Do not repeat the erase. Keep this USB and use recovery."
+        fi
+        echo "Photograph the last lines. Keep credentials and disk IDs private."
+    fi
+    while choice=$(python3 -B /opt/xps/chooser.py finish); do
+        case "$choice" in
+            restart) sync; systemctl --no-block reboot; break ;;
+            shell) bash -i ;;
+            *) break ;;
+        esac
+    done
+}
+trap finish_screen EXIT
+trap 'exit 1' INT TERM
+command -v setterm >/dev/null && setterm --blank 0 || :
+# Leave driver diagnostics in dmesg without overwriting the USB console.
+echo 1 > /proc/sys/kernel/printk || :
+printf '\033[0m\033[2J\033[H\n  OMARCHY    Starting the Dell installer...\n'
+modprobe nvme
+udevadm settle --timeout=45
+for i in {1..20}; do [[ -b /dev/nvme0n1 ]] && break; sleep 1; done
+test -b /dev/nvme0n1
+blockdev --setro /dev/nvme0n1
+loadkeys -C /dev/tty1 de-latin1
+prepared=no
+while true; do
+    phase="No installation selected"
+    action=$(python3 -B chooser.py home "$prepared")
+    case "$action" in
+        rescue) phase="Recovery session ended"; bash rescue; exit 0 ;;
+        restart) sync; systemctl --no-block reboot; trap - EXIT; exit 0 ;;
+        install) ;;
+        *) exit 1 ;;
+    esac
+    if [[ $prepared == no ]]; then
+        phase="Checking the Samsung disk, answer files and date"
+        python3 -B check.py time || { rc=$?; if [[ $rc == 20 ]]; then continue; fi; exit "$rc"; }
+        phase="Media, keyring or EFI preflight"
+        bash prepare
+        prepared=yes
+    fi
+    phase="Confirmation not completed"
+    python3 -B check.py confirm || { rc=$?; if [[ $rc == 20 ]]; then continue; fi; exit "$rc"; }
+    break
+done
+phase="Running the Omarchy installer"
+blockdev --setrw /dev/nvme0n1
+test "$(blockdev --getro /dev/nvme0n1)" = 0
+approved=yes
+export OMARCHY_UI_INTERACTIVE=no PYTHONUNBUFFERED=1 HOME=/root
+cd /root
+printf '\033[0m\033[2J\033[H\n  Installing Omarchy. Keep the USB attached and the Dell powered on.\n'
+echo "  Wait for OMARCHY INSTALLED before restarting."
+install -m 600 /dev/null /run/dell-install.log
+# Keep the answer files and log private. System directories must be traversable.
+umask 022
+/usr/local/bin/omarchy-iso-install --config /root/user_configuration.json --creds /root/user_credentials.json 2>&1 | tee /run/dell-install.log
+phase="Installing the Dell boot files"
+echo "Omarchy finished. Preparing the Dell boot menu. Keep the USB attached."
+bash /opt/xps/finish
+sync
+done_ok=yes

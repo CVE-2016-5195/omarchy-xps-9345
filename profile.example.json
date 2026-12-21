@@ -1,0 +1,5 @@
+{
+  "usb_uuid": "REPLACE_WITH_FAT_VOLUME_UUID",
+  "usb_label": "REPLACE_WITH_USB_LABEL",
+  "disk_guid": "REPLACE_WITH_CURRENT_GPT_DISK_GUID"
+}

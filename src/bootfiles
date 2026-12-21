@@ -1,0 +1,27 @@
+#!/bin/bash
+# Build the early unlock environment from the exact booted Linux packages.
+set -euo pipefail
+cd "$(dirname "$0")"
+w=$1
+k=$2
+mkdir -p "$w"
+test -e "/usr/lib/modules/$k/modules.dep"
+test -s "$w/linux"
+cat > "$w/init.conf" <<END
+MODULES=($(cat modules) nvme dm_crypt)
+BINARIES=()
+FILES=()
+HOOKS=(base udev keyboard keymap block encrypt filesystems)
+COMPRESSION="zstd"
+COMPRESSION_OPTIONS=(-1)
+END
+mkinitcpio -c "$w/init.conf" -k "$k" -g "$w/initrd"
+lsinitcpio "$w/initrd" > "$w/list"
+for mod in 'nvme\.ko' 'dm[-_]crypt\.ko' 'i2c[-_]hid[-_]of\.ko' 'phy[-_]qcom[-_]qmp[-_]pcie\.ko' 'pinctrl[-_]x1e80100\.ko' 'hid[-_]generic\.ko' '/cryptsetup$' 'hooks/encrypt' 'keymap'; do
+    grep -Eq "$mod" "$w/list" || { echo "Missing early driver or tool $mod"; exit 1; }
+done
+if [[ -x /usr/bin/grub-mkstandalone ]]; then
+    grub-mkstandalone -O arm64-efi --locales="" --fonts="" --themes="" -o "$w/GRUB.EFI" "boot/grub/grub.cfg=$PWD/dell.cfg"
+fi
+test -s "$w/GRUB.EFI"
+echo "Verified early NVMe, encryption, keymap, display support and EFI menu."

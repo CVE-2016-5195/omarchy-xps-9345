@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+w=$1
+k=$2
+uuid=$3
+mapper=$4
+[[ "$uuid" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ && "$mapper" =~ ^[a-zA-Z0-9_-]+$ ]]
+args="$(cat base-args) cryptdevice=UUID=$uuid:$mapper rd.luks.name=$uuid=$mapper root=/dev/mapper/$mapper rootflags=subvol=@ rootfstype=btrfs rw zswap.enabled=0 rootwait"
+ukify build --linux="$w/linux" --initrd="$w/initrd" --stub=/usr/lib/systemd/boot/efi/linuxaa64.efi.stub --devicetree=dell.dtb --os-release=@osrel --cmdline="$args" --uname="$k" --output="$w/boot.efi"
+python3 - "$w" "$args" <<'PY'
+import sys,struct
+from pathlib import Path
+w=Path(sys.argv[1])
+b=(w/'boot.efi').read_bytes()
+pe=struct.unpack_from('<I',b,60)[0]
+machine,num=struct.unpack_from('<HH',b,pe+4)
+if machine!=0xaa64:raise SystemExit("Incorrect EFI architecture")
+tbl=pe+24+struct.unpack_from('<H',b,pe+20)[0]
+want={b'.linux': w/'linux', b'.initrd':w/'initrd', b'.dtb':Path('dell.dtb'), b'.cmdline':None}
+for i in range(num):
+    name,size,_,_,start=struct.unpack_from('<8sIIII',b,tbl+i*40)
+    name=name.rstrip(b'\0')
+    if name not in want: continue
+    path=want.pop(name)
+    data=b[start:start+size]
+    if path:
+        if data!=path.read_bytes():raise SystemExit(f'Bad section {name}')
+    elif data.rstrip(b'\0')!=sys.argv[2].encode():raise SystemExit('Incorrect kernel options')
+if want:raise SystemExit('Missing boot sections')
+print("Dell boot image verified")
+PY

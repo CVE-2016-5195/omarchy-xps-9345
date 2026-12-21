@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+cd /opt/xps
+usb=/run/archiso/bootmnt
+w=/run/xps-build
+mkdir -m 700 "$w"
+echo "1/4 Verifying installer media and offline mirror. This may take a few minutes."
+(cd "$usb" && sha256sum --quiet -c /opt/xps/source.sha256)
+(cd "$usb/arch/aarch64" && sha512sum --quiet -c airootfs.sha512)
+omarchy-wait-root-image-verify
+echo "2/4 Initializing and checking the local package keyrings."
+systemd-run --quiet --collect --wait --pipe /bin/bash /opt/xps/preflight-keyring > /run/dell-keyring.log 2>&1 || { tail -12 /run/dell-keyring.log; exit 1; }
+echo "3/4 Building the Dell boot menu and encrypted-root environment in RAM."
+echo KEYMAP=de-latin1 >/etc/vconsole.conf
+cp "$usb/arch/boot/aarch64/vmlinuz-linux-omarchy" "$w/linux"
+cp "$usb/EL2TEST/AUTO/shellaa64.efi" "$usb/XPSRAM/slbounce.efi" "$usb/tcblaunch.exe" "$w/"
+test -s /usr/bin/ukify
+test -s /usr/lib/systemd/boot/efi/linuxaa64.efi.stub
+test -x /usr/local/bin/omarchy-iso-install
+test -x /usr/bin/cryptsetup
+modprobe dm_crypt
+k=$(uname -r)
+bash bootfiles "$w" "$k" > /run/dell-build.log 2>&1 || { tail -15 /run/dell-build.log; exit 1; }
+echo "4/4 Testing the boot image with a temporary identifier. The SSD is still read-only."
+bash pack "$w" "$k" "$(cat /proc/sys/kernel/random/uuid)" root
+test "$(stat -c %s "$w/boot.efi")" -lt 340000000
+touch /run/dell-ready
+echo "PASS | 64 GB profile, Samsung ID, image checksums, keyrings and EFI build."

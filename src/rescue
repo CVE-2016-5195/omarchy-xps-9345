@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+modprobe dm_crypt
+cryptsetup isLuks /dev/nvme0n1p2 || { echo "No LUKS volume on partition 2. Stopping."; exit 1; }
+cryptsetup open --readonly /dev/nvme0n1p2 xps_rescue
+mkdir -p /mnt
+mount -t btrfs -o ro,rescue=nologreplay,subvol=@ /dev/mapper/xps_rescue /mnt
+mount -t vfat -o ro,nosuid,nodev,noexec /dev/nvme0n1p1 /mnt/boot
+echo "Root and EFI are mounted read-only under /mnt. Type exit when done."
+ls -l /mnt/boot/XPSBOOT || :
+bash -i
+umount /mnt/boot
+umount /mnt
+cryptsetup close xps_rescue
