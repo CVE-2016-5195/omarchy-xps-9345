@@ -23,3 +23,7 @@ Record results locally. Mark each item **passed**, **failed**, **detected only**
 5. Before updating, save the EFI partition and matching kernel modules externally. Inspect the Dell refresh hook and /usr/local/lib/xps9345. Confirm the normal and previous boot entries refer to usable kernels. The previous image may require its matching modules. Retain the recovery USB during updates.
 
 If boot fails, try the previous Dell entry or the USB's **Boot installed Omarchy via USB**. The **Recover an existing Omarchy installation (read-only)** option opens the encrypted root and EFI partition under /mnt. Do not repeat the erase to solve a boot problem.
+
+## Battery and built-in audio
+
+If battery data is unavailable and ALSA finds no sound card, check the normal profile's DSP block. The source repository includes an optional experiment in `adsp/README.md` for the pinned EL2 setup. It requires a separate private image. Keep the working boot entry and recovery media available.

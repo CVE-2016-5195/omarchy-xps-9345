@@ -14,6 +14,7 @@ This project adds a keyboard-driven installer and read-only recovery option to a
 | Build for a matching laptop | [Private inputs, compatibility checks and build](docs/BUILD.md) |
 | Use the prepared USB | [Installer walkthrough and recovery](docs/INSTALL.md) |
 | Verify the first installed boot | [Hardware and boot checklist](POSTINSTALL.md) |
+| Try battery reporting and internal audio on an installed system | [Optional ADSP handoff and private staging](adsp/README.md) |
 | Prepare a public repository | [Review, privacy and release checklist](docs/RELEASE.md) |
 
 ## Compatibility
@@ -33,7 +34,8 @@ The private build used Dell firmware 2.14.0, Omarchy 4.6.1 and kernel `7.3.6-47-
 | Connectivity | Wi-Fi, DNS and HTTPS worked after installation. USB storage mounted on one port. |
 | Storage | The built-in keyboard unlocked the visible disk prompt. The system mounted Btrfs on LUKS from the internal SSD and FAT at /boot. |
 | Installed desktop | All 12 CPUs came up at EL2 with 62 GiB visible. Hyprland used the Adreno X1-85 and the internal 2560 × 1600 panel. |
-| Audio and power | ALSA found no sound cards. Battery level and AC status were unavailable. The live system sometimes left keyboard lights on after shutdown. |
+| Audio and battery | The normal profile lacks both. An [experimental live handoff](adsp/README.md) restored battery readings and the Dell sound card. A four-channel playback stream ran successfully. Automatic attachment on a fresh boot is still unverified. |
+| Shutdown | The live system sometimes left keyboard lights on after shutdown. |
 | Suspend | Resume coincided with a kernel CPU stall warning and several service watchdog timeouts. Services recovered. The cause remains under investigation. |
 | Untested | Camera capture, Bluetooth pairing, fingerprint login, installed shutdown, physical recovery and kernel rollback |
 

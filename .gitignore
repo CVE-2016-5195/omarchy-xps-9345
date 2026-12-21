@@ -37,3 +37,10 @@
 !/tests/
 !/tests/confirmation_test.py
 !/tests/console_test.py
+!/adsp/
+!/adsp/README.md
+!/adsp/stage.py
+!/adsp/test.py
+!/adsp/xps_adsp_handoff.c
+!/adsp/xpsadsp
+!/adsp/xpsqrtr

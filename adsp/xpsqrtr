@@ -1,0 +1,6 @@
+#!/usr/bin/ash
+run_earlyhook() {
+    if [ ! -d /sys/module/qrtr ]; then
+        insmod /xpstrial/qrtr.ko || err "Dell ADSP trial: QRTR unavailable"
+    fi
+}
