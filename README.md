@@ -41,6 +41,8 @@ The private build used Dell firmware 2.14.0, Omarchy 4.6.1 and kernel `7.3.6-47-
 | Local inference | GenieX v0.13.0 on CPU and Vulkan. Hexagon v73 passed a three-turn conversation with Qwen2.5 0.5B on a fresh hardware boot. Reconnecting crashed the compute DSP on two earlier boots. |
 | Local Qwen4 | [Qwen4 35B A3B](docs/HARDWARE.md#qwen4-and-opencode) answered on CPU and on CPU with Adreno. OpenCode streamed a local CPU response. Short CPU + GPU + NPU requests worked. A sustained OpenCode request triggered a CPU thermal shutdown. [See the safety notes](docs/HARDWARE.md#thermal-shutdown). |
 | Additional devices | Bluetooth LE discovery and backlight control passed. OV02C10 camera configuration succeeded. H.264 playback used software decoding. |
+| Alternate local inference | [ToRc on CPU with Qwen4 IQ3](docs/HARDWARE.md#alternate-qwen4-runtime-on-the-same-laptop) passed an OpenCode request. One 128-token Python sample reached 31.61 generated tokens/s. The final guarded retest reached 26.32. |
+| Cooling | [Daily CPU throttling and Dell EC reports](cooling/README.md) verified on the running laptop. Automatic startup after reboot and fan speeds remain unverified. |
 | Boot and updates | Daily profile booted from the internal SSD. Integrity and update preflight passed. Matching module restoration was rehearsed offline. Rescue boot and a full upgrade remain unverified. |
 | Shutdown | The live system sometimes left keyboard lights on after shutdown. |
 | Suspend | Resume coincided with a kernel CPU stall warning and several service watchdog timeouts. Services recovered. The cause remains under investigation. |

@@ -77,3 +77,14 @@
 !/profiles/post.hook
 !/profiles/refresh
 !/profiles/xps-update
+!/cooling/
+!/cooling/README.md
+!/cooling/limit.py
+!/cooling/test-limit.py
+!/cooling/xps-thermal.service
+!/cooling/xps-ec-feed.service
+!/cooling/Makefile
+!/cooling/build
+!/cooling/feed.py
+!/cooling/feed.dtso
+!/cooling/xps_ec_feed.c

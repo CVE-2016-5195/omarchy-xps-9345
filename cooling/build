@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+k=/usr/lib/modules/$(uname -r)/build
+"$k/scripts/dtc/dtc" -@ -I dts -O dtb feed.dtso -o feed.dtbo
+python3 - <<'PY'
+from pathlib import Path
+src=Path('feed.dtbo').read_bytes()
+Path('feed.inc').write_text('static const unsigned char feed_dtbo[] __aligned(8) = {' + ','.join(map(str,src)) + '};\n')
+PY
+make -s -j2 -C "$k" M="$PWD" modules

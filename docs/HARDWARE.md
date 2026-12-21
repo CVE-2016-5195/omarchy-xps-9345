@@ -94,3 +94,47 @@ The experimental [workload guard](../geniex/thermal.py) was added **after** this
 The server guard expects a private supervisor that handles EOF gracefully. Do not wrap an arbitrary application and assume this behavior. An orderly shutdown can take time. Hardware thermal protection must stay enabled.
 
 Run `python3 -I geniex/test-thermal.py` for sensor, quota and shutdown simulations. A separate idle user-scope test on the laptop verified the real quotas, affinity and response to synthetic overheating. **Sustained inference with these controls has not been validated.** No server starts automatically.
+
+### Platform cooling and CPU retest
+
+The [thermal-only EC backport and CPU protection](../cooling/README.md) were installed after the shutdown. The kernel had an ADC driver but no bound XPS EC client. The board sensors were readable. During initial validation, each driver's temperature agreed with a separate read of the corresponding IIO channel to within 0.03 °C. Both interfaces read the same physical sensors. The controller accepted thousands of complete seven-channel reports with zero recorded errors during the tests. No RPM measurement was available.
+
+The CPU retest used the same two UD-Q4_K_M shards, mapped weights, no weight repacking, no thinking, and the same arithmetic and explanatory prompts. The test read GenieX's own generation timing separately from prompt processing. It pinned workers with the matching v0.13.0 SDK and ggml thread-pool settings. The protected test process ran in a network namespace without access to the GPU, FastRPC or the DMA heap. An independent watchdog stopped individual tests on power loss, a reporting or sensor failure, a timeout or 66 °C.
+
+| GenieX CPU workers | Prose generation (tokens/s) | Highest observed chip temperature |
+|---|---:|---:|
+| Four on one cluster | 10.68 | 57.4 °C |
+| Six across three clusters | 9.81 | 58.8 °C |
+| Eight across two clusters | 9.60 | 62.8 °C |
+| Four with weight repacking | 10.11 | 60.6 °C |
+
+The four-worker server, with a 16,384-token context and separate warm requests, generated 79 prose tokens at 10.86 tokens/s and 128 code tokens at 10.32 tokens/s. Including prompt time, rates were 9.11 and 8.84 tokens/s. Peak temperature was 61.8 °C. The eight-worker test engaged the first system throttle tier. These are short, individual tests at conservative CPU limits. They do not measure an equilibrium temperature or establish sustained combined CPU, GPU and NPU performance.
+
+[Qualcomm's GenieX v0.13.0 Q4_K_M results](https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/qwen4_35b_a3b/perf.yaml) report separate CPU, GPU and NPU configurations on a Snapdragon X Elite reference system. At context 512 the respective decode rates were 19.86, 10.79 and 9.01 tokens/s. At context 4,096 the NPU processed the prompt at 141.75 tokens/s and generated 8.65 tokens/s. A prompt rate is not a reply rate. There is no three-device measurement in that table. [GenieX's platform guide](https://github.com/qualcomm/GenieX/blob/main/docs/en/get-started/platforms.mdx) defines its llama.cpp hybrid setting as per-tensor scheduling on Hexagon and CPU. The earlier three-device XPS experiment used explicit device placement and a private Vulkan build. The different clocks, prompts, device selections and operating environments prevent a direct comparison.
+
+### Alternate Qwen4 runtime on the same laptop
+
+The [ToRc performance report](https://github.com/Rendeverance/ToRc/blob/main/PERFORMANCE.md) describes a different route to 30 tokens/s on Snapdragon. Its table measures Windows on an eight-core X1-26-100 mini PC with draft prediction. Its Qwen4 tests use a smaller quantization. It is not a measurement of GenieX running three devices together.
+
+A Linux ARM64 test used [ToRc v0.1.17](https://github.com/Rendeverance/ToRc/releases/tag/v0.1.17), the [ISTA-DASLab GSQ-RCO IQ3_XXS file and Q8_0 n-gram table](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/38e9fe264223145a2c0b52e77d569da0a1161e9f). Both files matched their published hashes. After conversion, the runtime's comparison against the GGUFs passed for 931 tensors and 10,496 expert packs. This quantization trades some precision for speed. It is separate from the GenieX UD-Q4_K_M model.
+
+The server used eight pinned CPU workers on cores 0–7, a 16,384-token context, prompt blocks of 128, CPU fast mode, the model's own MTP drafts, temperature zero and thinking off. GPU and NPU access were absent. An isolated run generated a 128-token Python snippet at 31.61 tokens/s (26.37 including prompt processing) and a 74-token prose answer at 17.08 tokens/s (15.09 including prompt processing). The server accepted 102 of 114 proposed tokens for the code and only 38 of 105 for the prose. Both tests used the same target model. A high acceptance rate on predictable code does not establish typical speed on arbitrary requests. Peak chip temperature during that run was 61.2 °C.
+
+The code prompt was “Write a Python function that merges two sorted lists in linear time. Include type hints and brief comments. Return only code.” The prose prompt was “Write exactly two sentences explaining why the sky is blue.” The limits were 128 and 80 output tokens. These throughput samples are not correctness tests of the code. Loading, integrity checks and weight layout can take around two minutes before the first request.
+
+Three further warm runs through the installed service alternated prose and code without a full cooldown. The CPU quota fell from eight core equivalents to six at 62 °C. That version reduced it to four at 64 °C and recovered at 55 °C. A separate 66 °C application cutoff remains active. All hardware and firmware trip points stay enabled.
+
+| Warm prompt | Generated tokens/s, three runs | Median generated tokens/s | Median including prompt |
+|---|---|---:|---:|
+| Python | 29.38, 22.64, 23.61 | 23.61 | 19.86 |
+| Prose | 17.44, 19.19, 15.42 | 17.44 | 15.19 |
+
+The warm tests peaked at 63.2 °C. The local API rejected missing authorization, browser origins and a different model ID. A tool-format check returned the expected function name and city argument. No tool ran.
+
+### OpenCode after cooling changes
+
+The first long CPU-only OpenCode request lost its stream when the model service exited. The cause was not recorded. The system stayed up. The workload's last recorded peak was 65.6 °C, and the independent system service observed 66.4 °C. These clocks and sensors are sampled independently.
+
+The revised local guard records the model's exit reason, reduces CPU time at 62, 63 and 64 °C and limits sustained warm work to three core equivalents. It restores one step after two cool seconds at or below 55 °C. The cutoff stays at 66 °C. A cold OpenCode Build request then returned the expected arithmetic reply in 248 seconds. The workload guard recorded a 62.4 °C peak during that session through the end of the request. This includes OpenCode's initial context, which can take much longer than a short model-only question.
+
+The final profile reached 26.32 generated tokens/s (22.64 end to end) when retesting the same 128-token Python example. Other 128-token samples were 23.94 for a Python cache, 17.68 for a Rust word counter and 13.45 for an explanation of search trees. The whole session peaked at 63.2 °C. No continuous 30 tokens/s claim is supported. Long three-device inference remains unverified. After over 14,000 complete reports, the EC transfer error count was zero.

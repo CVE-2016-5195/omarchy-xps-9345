@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Thermal inputs from the Dell 9345 v9 EC series, 2026-12-07.
+/dts-v1/;
+/plugin/;
+&i2c5 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    status = "okay";
+    embedded-controller@3b {
+        compatible = "xps9345,thermal-feed";
+        reg = <0x3b>;
+        io-channels = <&pmk8550_vadc 0x14a>, <&pmk8550_vadc 0x14b>,
+                      <&pmk8550_vadc 0x144>, <&pmk8550_vadc 0x145>,
+                      <&pmk8550_vadc 0x146>, <&pmk8550_vadc 0x147>,
+                      <&pmk8550_vadc 0x148>;
+        io-channel-names = "sys_therm1", "sys_therm2", "sys_therm3",
+                           "sys_therm4", "sys_therm5", "sys_therm6", "sys_therm7";
+    };
+};
