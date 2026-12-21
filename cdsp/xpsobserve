@@ -1,0 +1,77 @@
+#!/usr/bin/ash
+# Test image only. No stdin, credentials, command lines or general-purpose tracing.
+xps_note() {
+    printf '%s\n' "$*" >> "$xps_base/results"
+    printf '<6>XPS826 %s\n' "$*" > /dev/kmsg
+}
+xps_begin() {
+    mkdir -m 700 "$xps_base" || return 0
+    mkdir "$xps_base/tr" "$xps_base/dbg"
+    mount -t debugfs -o ro,nosuid,nodev,noexec debugfs "$xps_base/dbg" || :
+    if mount -t tracefs -o nosuid,nodev,noexec tracefs "$xps_base/tr" &&
+       mkdir "$xps_tr" && echo 'qcom_smp2p:*:mod:smp2p' >> "$xps_tr/set_event"; then
+        xps_note 'SMP2P tracing requested before udev'
+    else
+        xps_note 'early tracing unavailable'
+    fi
+}
+xps_sample() {
+    local phase="$1" enabled=unknown fw=unknown irq=unknown remote=absent rp=0 p
+    if [ -r "$xps_tr/events/qcom_smp2p/enable" ]; then
+        read -r enabled < "$xps_tr/events/qcom_smp2p/enable"
+        if [ "$enabled" != 1 ] && [ "$phase" = before-unlock ]; then
+            echo 1 > "$xps_tr/events/qcom_smp2p/enable" || :
+            xps_note "early tracing state $enabled, requested again"
+        fi
+    fi
+    if [ -r "$xps_tr/trace_marker" ] || [ -w "$xps_tr/trace_marker" ]; then
+        echo "XPS826-$phase" > "$xps_tr/trace_marker"
+    fi
+    if [ -r "$xps_base/dbg/qcom_socinfo/adsp/name" ]; then
+        read -r fw < "$xps_base/dbg/qcom_socinfo/adsp/name"
+    fi
+    irq=$(awk '$NF=="smp2p-adsp" {s=0; for(i=2;i<=NF && $i~/^[0-9]+$/;i++) s+=$i; print s; exit}' /proc/interrupts)
+    for p in /sys/class/remoteproc/remoteproc*; do
+        [ -r "$p/name" ] && [ "$(cat "$p/name")" = adsp ] && read -r remote < "$p/state"
+    done
+    for p in /sys/bus/rpmsg/devices/*; do [ ! -e "$p" ] || rp=$((rp+1)); done
+    local cfw=unknown cirq=unknown cstate=absent
+    if [ -r "$xps_base/dbg/qcom_socinfo/cdsp/name" ]; then
+        read -r cfw < "$xps_base/dbg/qcom_socinfo/cdsp/name" || :
+    fi
+    cirq=$(awk '$NF=="smp2p-cdsp" {s=0; for(i=2;i<=NF && $i~/^[0-9]+$/;i++) s+=$i; print s; exit}' /proc/interrupts)
+    for p in /sys/class/remoteproc/remoteproc*; do
+        [ -r "$p/name" ] && [ "$(cat "$p/name")" = cdsp ] && read -r cstate < "$p/state"
+    done
+    xps_note "$phase cdsp-irq=${cirq:-unknown} firmware=$cfw cdsp=$cstate"
+    xps_note "$phase trace=$enabled adsp-irq=${irq:-unknown} firmware=$fw state=$remote rpmsg=$rp"
+}
+xps_finish() {
+    local line
+    if [ -d "$xps_tr" ]; then
+        echo 0 > "$xps_tr/tracing_on"
+        # Save only ADSP signalling and phase markers. Omit task names and PIDs.
+        awk '/smp2p_[a-z_]+: .*(adsp|cdsp)|tracing_mark_write: XPS826-/ {
+            if (match($0, /[0-9]+\.[0-9]+: (smp2p_[a-z_]+|tracing_mark_write): /)) print substr($0,RSTART)
+        }' "$xps_tr/trace" | head -n 128 > "$xps_base/events"
+        while IFS= read -r line; do xps_note "$line"; done < "$xps_base/events"
+        rmdir "$xps_tr" || echo 0 > "$xps_tr/events/qcom_smp2p/enable"
+    fi
+    umount "$xps_base/tr" || :
+    umount "$xps_base/dbg" || :
+}
+xps_observe() (
+    umask 077
+    xps_base=/run/initramfs/xps826
+    xps_tr="$xps_base/tr/instances/xps826"
+    case "$1" in
+      early) xps_begin ;;
+      before-unlock|after-unlock) xps_sample "$1" ;;
+      after-driver) xps_sample "$1"; xps_finish ;;
+    esac
+    exit 0
+)
+run_earlyhook() { xps_observe early </dev/null >/dev/null 2>&1 || :; }
+run_hook() { xps_observe before-unlock </dev/null >/dev/null 2>&1 || :; }
+run_latehook() { xps_observe after-unlock </dev/null >/dev/null 2>&1 || :; }
+run_cleanuphook() { xps_observe after-driver </dev/null >/dev/null 2>&1 || :; }

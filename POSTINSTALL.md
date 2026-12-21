@@ -27,3 +27,7 @@ If boot fails, try the previous Dell entry or the USB's **Boot installed Omarchy
 ## Battery and built-in audio
 
 If battery data is unavailable and ALSA finds no sound card, check the normal profile's DSP block. The source repository includes an optional experiment in `adsp/README.md` for the pinned EL2 setup. It requires a separate private image. Keep the working boot entry and recovery media available.
+
+## Hardware and update follow-up
+
+See [the reference machine](docs/HARDWARE.md) for automatic ADSP attachment, disk unlock, fingerprint, GPU and experimental NPU results. Check [the Dell update safeguards](profiles/README.md) before upgrading. An ordinary root snapshot excludes the EFI partition. The original installer alone does not install these optional profiles or update guards.

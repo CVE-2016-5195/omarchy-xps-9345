@@ -2,6 +2,10 @@
 # Preserve the Dell entry if Limine reinstalls the removable loader.
 set -euo pipefail
 cd /usr/local/lib/xps9345
+# Defer to the optional, locally provisioned pinned profiles.
+if [[ -x ./guard.py && -f /var/lib/xps9345/pinned.json ]]; then
+    exec ./guard.py post
+fi
 mountpoint -q /boot
 cmp uuid /boot/XPSBOOT/INTERNAL.TAG
 grub=/boot/EFI/DellLinux/bootaa64.efi
@@ -28,9 +32,11 @@ for file in /usr/lib/modules/*/pkgbase; do
     cp "$work/boot.efi" "$d/staged.efi"
     cmp "$work/boot.efi" "$d/staged.efi"
     sync
+    # The factory slot is permanent. A rolling backup is separate.
+    test -s "$d/previous.efi"
     cp "$d/boot.efi" "$d/last.tmp"
     cmp "$d/boot.efi" "$d/last.tmp"
-    mv -f "$d/last.tmp" "$d/previous.efi"
+    mv -f "$d/last.tmp" "$d/last-good.efi"
     mv -f "$d/staged.efi" "$d/boot.efi"
     echo "$k" >kernel
     sync

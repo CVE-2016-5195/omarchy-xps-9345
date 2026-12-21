@@ -1,0 +1,31 @@
+--- a/qcom_q6v5_pas.c
++++ b/qcom_q6v5_pas.c
+@@ -818,6 +818,12 @@
+ 	}
+ }
+ 
++/* Dell test entry only. The default retains the working audio-only behavior.
++ * Only request a compute attach after the handoff guard observed ready+handover. */
++static bool xps_cdsp_ready;
++module_param(xps_cdsp_ready, bool, 0400);
++MODULE_PARM_DESC(xps_cdsp_ready, "Attach preloaded Dell compute DSP after the guarded SMP2P check");
++
+ static int qcom_pas_probe(struct platform_device *pdev)
+ {
+ 	const struct qcom_pas_data *desc;
+@@ -931,6 +937,15 @@
+ 	if (desc->early_boot)
+ 		pas->rproc->state = RPROC_DETACHED;
+ 
++	if (xps_cdsp_ready && of_machine_is_compatible("dell,xps13-9345") &&
++	    of_device_is_compatible(pdev->dev.of_node, "qcom,x1e80100-cdsp-pas") &&
++	    of_property_read_bool(pdev->dev.of_node, "qcom,broken-reset")) {
++		rproc->state = RPROC_DETACHED;
++		rproc->recovery_disabled = true;
++		rproc->auto_boot = true;
++		dev_info(&pdev->dev, "XPS handoff: requesting CDSP attachment only\n");
++	}
++
+ 	ret = rproc_add(rproc);
+ 	if (ret)
+ 		goto remove_ssr_sysmon;

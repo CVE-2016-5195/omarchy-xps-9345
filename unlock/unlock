@@ -1,0 +1,33 @@
+#!/usr/bin/ash
+# stdin, stdout and stderr are the unlock VT. Only cryptsetup reads the secret.
+if [ -f /keymap.utf8 ]; then
+    kbd_mode -u -C /dev/tty2 2>/dev/null || :
+    printf '\033%%G'
+fi
+xps_retry=0
+while :; do
+    xps_rows=25
+    xps_cols=80
+    if xps_rest=$(/usr/bin/stty size 2>/dev/null); then
+        xps_rows=${xps_rest% *}
+        xps_cols=${xps_rest#* }
+    fi
+    xps_y=$(( (xps_rows - 10) / 2 ))
+    xps_x=$(( (xps_cols - 54) / 2 ))
+    [ "$xps_y" -ge 1 ] || xps_y=1
+    [ "$xps_x" -ge 1 ] || xps_x=1
+    printf '\033[0m\033[2J\033[H\033[%d;%dH\033[1;36mO M A R C H Y\033[0m\033[37m                                   XPS 13\033[0m' "$xps_y" "$xps_x"
+    printf '\033[%d;%dH\033[36m------------------------------------------------------\033[0m' "$((xps_y+1))" "$xps_x"
+    printf '\033[%d;%dH\033[1;37mUnlock your disk\033[0m' "$((xps_y+3))" "$xps_x"
+    printf '\033[%d;%dHGerman keyboard (DE)    -    Input stays hidden' "$((xps_y+4))" "$xps_x"
+    if [ "$xps_retry" = 1 ]; then
+        printf '\033[%d;%dH\033[1;33mDisk still locked. Please try again.\033[0m' "$((xps_y+6))" "$xps_x"
+    fi
+    printf '\033[%d;%dH\033[0m' "$((xps_y+8))" "$xps_x"
+    if cryptsetup open --type luks "$@"; then
+        break
+    fi
+    xps_retry=1
+    sleep 2
+done
+printf '\033[0m\033[2J\033[H'

@@ -1,0 +1,16 @@
+--- a/ggml/src/ggml-backend-reg.cpp
++++ b/ggml/src/ggml-backend-reg.cpp
+@@ -350,6 +350,13 @@
+ }
+ 
+ ggml_backend_dev_t ggml_backend_dev_by_name(const char * name) {
++    // GenieX v0.13.0 resolves --compute gpu to the literal alias GPUOpenCL.
++    // In this Vulkan-only GPU build, map that one alias to the real Vulkan device.
++    if (striequals(name, "GPUOpenCL")) {
++        GGML_LOG_INFO("GenieX local GPU build: mapping GPUOpenCL to Vulkan0 via the Vulkan backend\n");
++        name = "Vulkan0";
++    }
++
+     for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+         ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+         if (striequals(ggml_backend_dev_name(dev), name)) {

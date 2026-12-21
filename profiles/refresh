@@ -1,0 +1,4 @@
+#!/bin/bash
+# Keep the boot-tested Dell kernel. A new kernel needs a separate hardware trial.
+set -eu
+exec /usr/local/lib/xps9345/guard.py post

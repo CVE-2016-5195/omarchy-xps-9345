@@ -1,0 +1,19 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = linux*
+Target = mkinitcpio*
+Target = systemd*
+Target = omarchy*
+Target = limine*
+Target = grub*
+Target = cryptsetup
+Target = kmod
+Target = btrfs-progs
+
+[Action]
+Description = Retaining Dell loader and matching runtime modules
+When = PostTransaction
+Exec = /usr/local/lib/xps9345/guard.py post

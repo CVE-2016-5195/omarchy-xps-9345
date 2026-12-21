@@ -1,0 +1,24 @@
+                    # printk can follow the active VT, even with console=tty1.
+                    # Only lower the display threshold. The kernel log is retained.
+                    local xps_saved_level xps_other
+                    if read -r xps_saved_level xps_other < /proc/sys/kernel/printk; then
+                        echo 1 > /proc/sys/kernel/printk || xps_saved_level=
+                    else
+                        xps_saved_level=
+                    fi
+                    # Keep diagnostics on tty1. The passphrase stays with cryptsetup.
+                    if [ -c /dev/tty2 ] && [ -x /usr/bin/openvt ]; then
+                        openvt -c 2 -s -w /usr/bin/ash /hooks/xps-unlock "$resolved" "$cryptname" $cryptargs
+                    fi
+                    # BusyBox openvt does not propagate the child's status.
+                    # Always verify the mapping and fall back to the original VT.
+                    if [ ! -b "/dev/mapper/$cryptname" ]; then
+                        printf '\033[0m\033[2J\033[H\n  Unlock your disk  -  German keyboard (DE)\n\n'
+                        while ! cryptsetup open --type luks "$resolved" "$cryptname" $cryptargs; do
+                            sleep 2
+                        done
+                    fi
+                    printf '\n'
+                    if [ -n "$xps_saved_level" ]; then
+                        echo "$xps_saved_level" > /proc/sys/kernel/printk || :
+                    fi

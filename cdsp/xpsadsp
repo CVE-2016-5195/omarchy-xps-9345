@@ -1,0 +1,40 @@
+#!/usr/bin/ash
+run_latehook() {
+    local m ready=0
+    if [ ! -e /proc/device-tree/soc@0/remoteproc@6800000/qcom,broken-reset ]; then
+        err "Dell test: ADSP marker missing"
+        return 0
+    fi
+    modprobe pmic_glink
+    if [ ! -d /sys/bus/platform/devices/pmic-glink/driver ]; then
+        err "Dell test: PMIC transport unavailable"
+        return 0
+    fi
+    for m in qmi_helpers qcom_aoss qcom_glink_smem qcom_common mdt_loader qcom_sysmon qcom_q6v5 qcom_pil_info qcom_q6v5_pas; do
+        [ -d "/sys/module/$m" ] && continue
+        if [ "$m" = qcom_q6v5_pas ]; then
+            if ! insmod /xpstrial/xps_adsp_handoff.ko; then
+                err "Dell test: ADSP handoff unavailable. Continuing without internal audio or battery data."
+                return 0
+            fi
+            rmmod xps_adsp_handoff || :
+            if [ -e /proc/device-tree/soc@0/remoteproc@32300000/qcom,broken-reset ] &&
+               insmod /xpstrial/xps_cdsp_handoff.ko; then
+                ready=1
+                rmmod xps_cdsp_handoff || :
+            else
+                echo '<6>XPS handoff: CDSP check failed, retaining audio-only mode' > /dev/kmsg
+            fi
+            if ! insmod "/xpstrial/$m.ko" xps_cdsp_ready="$ready"; then
+                err "Dell test: alternate driver failed. Trying the audio-only driver."
+                insmod /xpstrial/audio-only.ko || err "Dell test: audio-only driver unavailable"
+                return 0
+            fi
+            echo "<6>XPS handoff: PAS driver loaded, CDSP requested=$ready" > /dev/kmsg
+        elif ! insmod "/xpstrial/$m.ko"; then
+            err "Dell test: failed to load $m"
+            return 0
+        fi
+    done
+    return 0
+}

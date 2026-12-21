@@ -1,0 +1,20 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = linux*
+Target = mkinitcpio*
+Target = systemd*
+Target = omarchy*
+Target = limine*
+Target = grub*
+Target = cryptsetup
+Target = kmod
+Target = btrfs-progs
+
+[Action]
+Description = Checking pinned Dell boot and recovery files before update
+When = PreTransaction
+Exec = /usr/local/lib/xps9345/guard.py pre
+AbortOnFail

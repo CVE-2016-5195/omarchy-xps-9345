@@ -15,6 +15,8 @@ This project adds a keyboard-driven installer and read-only recovery option to a
 | Use the prepared USB | [Installer walkthrough and recovery](docs/INSTALL.md) |
 | Verify the first installed boot | [Hardware and boot checklist](POSTINSTALL.md) |
 | Try battery reporting and internal audio on an installed system | [Optional ADSP handoff and private staging](adsp/README.md) |
+| Build the NPU and dedicated disk unlock candidates | [Hardware support and verification](docs/HARDWARE.md) |
+| Protect the installed Dell profiles during updates | [Pinned kernel and recovery](profiles/README.md) |
 | Prepare a public repository | [Review, privacy and release checklist](docs/RELEASE.md) |
 
 ## Compatibility
@@ -34,10 +36,14 @@ The private build used Dell firmware 2.14.0, Omarchy 4.6.1 and kernel `7.3.6-47-
 | Connectivity | Wi-Fi, DNS and HTTPS worked after installation. USB storage mounted on one port. |
 | Storage | The built-in keyboard unlocked the visible disk prompt. The system mounted Btrfs on LUKS from the internal SSD and FAT at /boot. |
 | Installed desktop | All 12 CPUs came up at EL2 with 62 GiB visible. Hyprland used the Adreno X1-85 and the internal 2560 × 1600 panel. |
-| Audio and battery | The normal profile lacks both. An [experimental live handoff](adsp/README.md) restored battery readings and the Dell sound card. A four-channel playback stream ran successfully. Automatic attachment on a fresh boot is still unverified. |
+| Audio and battery | Automatic ADSP 00826 attachment across boots. Numeric charge, four speaker amplifiers and PipeWire playback and microphone routes. Owner confirmed working audio and battery. |
+| Fingerprint reader | Owner confirmed operation. |
+| Local inference | GenieX v0.13.0 on CPU and Vulkan. Hexagon v73 passed a three-turn conversation with Qwen2.5 0.5B on a fresh hardware boot. Reconnecting crashed the compute DSP on two earlier boots. |
+| Additional devices | Bluetooth LE discovery and backlight control passed. OV02C10 camera configuration succeeded. H.264 playback used software decoding. |
+| Boot and updates | New daily and rescue profiles built and installed privately. Matching module restoration rehearsed offline. Their first physical boots and a full upgrade remain unverified. |
 | Shutdown | The live system sometimes left keyboard lights on after shutdown. |
 | Suspend | Resume coincided with a kernel CPU stall warning and several service watchdog timeouts. Services recovered. The cause remains under investigation. |
-| Untested | Camera capture, Bluetooth pairing, fingerprint login, installed shutdown, physical recovery and kernel rollback |
+| Untested | Camera capture, Bluetooth pairing, external displays, installed shutdown, physical recovery and kernel rollback |
 
 An earlier ARM virtual machine rehearsal reached an encrypted login and tested recovery with virtual devices. The public builder was separately tested with a synthetic target profile, matching boot components and placeholder private files. These tests do not establish that a fresh build of this source will boot on another laptop.
 

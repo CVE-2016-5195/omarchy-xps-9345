@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+# A full Omarchy update with extra checks for the Dell boot chain.
+set -euo pipefail
+guard=/usr/local/lib/xps9345/guard.py
+if [[ $# -gt 1 || ( $# -eq 1 && $1 != --check ) ]]; then
+    echo 'Usage: xps-update [--check]' >&2
+    exit 2
+fi
+sudo "$guard" pre
+if [[ ${1:-} == --check ]]; then
+    echo 'Preflight passed. No packages changed.'
+    exit 0
+fi
+printf '%s\n' 'Keep the installer USB available. Decline the reboot prompt until the final Dell audit passes.'
+status=0
+omarchy update || status=$?
+sudo "$guard" audit || exit 1
+if (( status )); then
+    echo 'Omarchy reported an update error. Review its output before restarting.' >&2
+    exit "$status"
+fi
+echo 'Update and Dell boot audit completed. The active kernel remains pinned.'
