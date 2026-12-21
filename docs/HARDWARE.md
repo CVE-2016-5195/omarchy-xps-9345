@@ -58,4 +58,12 @@ The internal daily profile booted with both DSPs attached. Battery capacity, spe
 
 The backend stopped at `dspqueue_read` with `0x0000002e`. FastRPC defines this as [AEE_EINTERRUPTED](https://github.com/qualcomm/fastrpc/blob/v1.0.10/inc/AEEStdErr.h). The cause of the interruption is unknown. Both DSPs remained attached, no kernel memory kill or DSP restart was observed, and the runner released FastRPC and restored heap permissions. Do not retry a cancelled queue or rebind the driver on this boot.
 
-The next candidate reduces the server's 1,024-token physical batch to 128 and limits Hexagon to dense matrix products and shape operations. The 256-expert matrices stay off Hexagon. A CPU and Vulkan control using the smaller batch completed. The three-processor candidate still needs a fresh boot, correct answers, nonempty completed Hexagon batches, increasing process-specific Adreno engine time and healthy DSPs. Keep one server open for the entire session. Neither the installer nor the boot profiles start it automatically.
+### Smaller batches and recurrent cache placement
+
+On the second daily boot, all 12 arithmetic comparisons passed again. The server used 128 tokens per physical batch and kept the 256-expert matrices off Hexagon. Hexagon's model allocation fell from 656.74 to 48.36 MiB. The process aborted after it placed the recurrent cache and before any queue submission appeared in the trace. Both DSPs remained attached and the runner released the temporary driver. There was no core dump, so the exact failing instruction on hardware is unknown.
+
+A separate offline test reproduced the abort using the same model, GenieX and Adreno, with host memory reserved for a simulated device. The initial operation filter rejected `FILL` on layer 38's recurrent cache. Allowing that operation alone exposed a second rejection for `CPY`. The [llama.cpp scheduler](https://github.com/ggml-org/llama.cpp/blob/56354d960f6da37d0de1d52f3cc5254b24298423/ggml/src/ggml-backend.cpp#L1352-L1373) aborts if an operation cannot run where its output is already allocated.
+
+The revised `GGML_HEXAGON_OPFILTER` rejection pattern is `(?!(MUL_MAT|FILL|CPY|NONE|VIEW|RESHAPE|PERMUTE|TRANSPOSE)$).*`. With both cache operations available, scheduling succeeded. The server returned three correct answers, including a request spanning multiple batches. The CPU executed the simulated device's work. This test establishes graph placement only.
+
+**Combined hardware inference is still unverified.** The next live test requires a fresh boot, correct answers, nonempty completed Hexagon batches, increasing process-specific Adreno engine time and healthy DSPs. Keep one server open for the entire session. Neither the installer nor the boot profiles start it automatically.
