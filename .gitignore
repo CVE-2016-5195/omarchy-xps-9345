@@ -60,6 +60,9 @@
 !/geniex/persistent.c
 !/geniex/memory-mock.c
 !/geniex/verify.py
+!/geniex/small-batch.c
+!/geniex/thermal.py
+!/geniex/test-thermal.py
 !/unlock/
 !/unlock/branch
 !/unlock/unlock

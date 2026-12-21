@@ -39,7 +39,7 @@ The private build used Dell firmware 2.14.0, Omarchy 4.6.1 and kernel `7.3.6-47-
 | Audio and battery | Automatic ADSP 00826 attachment across boots. Numeric charge, four speaker amplifiers and PipeWire playback and microphone routes. Owner confirmed working audio and battery. |
 | Fingerprint reader | Owner confirmed operation. |
 | Local inference | GenieX v0.13.0 on CPU and Vulkan. Hexagon v73 passed a three-turn conversation with Qwen2.5 0.5B on a fresh hardware boot. Reconnecting crashed the compute DSP on two earlier boots. |
-| Local Qwen4 | [Qwen4 35B A3B](docs/HARDWARE.md#qwen4-and-opencode) answered on CPU and on CPU with Adreno. OpenCode streamed a local CPU response. The first combined run stopped on an interrupted DSP queue read before returning an answer. |
+| Local Qwen4 | [Qwen4 35B A3B](docs/HARDWARE.md#qwen4-and-opencode) answered on CPU and on CPU with Adreno. OpenCode streamed a local CPU response. Short CPU + GPU + NPU requests worked. A sustained OpenCode request triggered a CPU thermal shutdown. [See the safety notes](docs/HARDWARE.md#thermal-shutdown). |
 | Additional devices | Bluetooth LE discovery and backlight control passed. OV02C10 camera configuration succeeded. H.264 playback used software decoding. |
 | Boot and updates | Daily profile booted from the internal SSD. Integrity and update preflight passed. Matching module restoration was rehearsed offline. Rescue boot and a full upgrade remain unverified. |
 | Shutdown | The live system sometimes left keyboard lights on after shutdown. |

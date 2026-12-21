@@ -42,6 +42,8 @@ One fresh boot passed three copied and nine mapped comparisons. An interactive G
 
 ## Qwen4 and OpenCode
 
+> **Thermal shutdown on the reference laptop.** Avoid sustained inference until cooling has been validated. Read the [incident and workload limits](#thermal-shutdown) before experimenting.
+
 The larger model test used [Qualcomm's Qwen4 35B A3B recipe](https://aihub.qualcomm.com/models/qwen4_35b_a3b) and [Unsloth revision 3260a77](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_M). Both UD-Q4_K_M shards passed the publisher's SHA-256 checks. Together they occupy 35,184,587,040 bytes. Keep them in the same model directory. These tests used text input on the 64 GB system.
 
 GenieX v0.13.0 used memory mapping, disabled weight repacking and disabled thinking. The server used a 16,384-token context. CPU mode and the private Vulkan build each gave correct arithmetic answers. With four layers offloaded, the backend assigned layers 38 through 41 to Vulkan0 and retained the rest on CPU. The model process accumulated 583 ms of Adreno engine time during a second, warm request. A separate local API check produced the expected structured tool call with the correct city argument. It did not execute a tool.
@@ -66,4 +68,29 @@ A separate offline test reproduced the abort using the same model, GenieX and Ad
 
 The revised `GGML_HEXAGON_OPFILTER` rejection pattern is `(?!(MUL_MAT|FILL|CPY|NONE|VIEW|RESHAPE|PERMUTE|TRANSPOSE)$).*`. With both cache operations available, scheduling succeeded. The server returned three correct answers, including a request spanning multiple batches. The CPU executed the simulated device's work. This test establishes graph placement only.
 
-**Combined hardware inference is still unverified.** The next live test requires a fresh boot, correct answers, nonempty completed Hexagon batches, increasing process-specific Adreno engine time and healthy DSPs. Keep one server open for the entire session. Neither the installer nor the boot profiles start it automatically.
+### Short combined requests
+
+On a third fresh daily boot, all twelve arithmetic checks and both Qwen4 startup answers passed. The [private batch adapter](../geniex/small-batch.c) uses the GenieX v0.13.0 C SDK and supplies 128-token logical and physical batches for this specific model and device selection. It was loaded only in the isolated model process. It depends on that exact SDK layout.
+
+With the revised cache filter, the second answer recorded 37 nonempty completed Hexagon batches and 660 ms of Adreno engine time. The trace identified dense matrix products on layer 38. CPU weights and the Vulkan layers were also active. The server produced a valid structured tool call without executing a tool.
+
+On the explanatory prompt used above, mixed mode streamed 77 tokens in 15.22 seconds, including 1.45 seconds to the first token. The process used 171.11 CPU seconds across its threads and 1.73 seconds of Adreno engine time. This split averaged 5.06 tokens per second end to end. CPU alone was faster on that prompt. These are individual runs with different output lengths and response streaming settings.
+
+### Thermal shutdown
+
+**The subsequent OpenCode Build request did not complete.** The kernel repeatedly requested a hardware protection shutdown for high temperature on the CPU sensor named `cpu1-3-btm-thermal`. That sensor has a critical threshold of 115 °C. All 30 CPU thermal zones exposed a critical trip only. The system exposed CPU frequency cooling devices, but none was attached to those zones. This does not establish whether the fans or firmware controls were working. There was no recorded memory kill or DSP restart.
+
+The mixed service was transient, with automatic restart disabled. After reboot, the server and FastRPC were absent. The desktop power profile, firmware and kernel thermal thresholds were unchanged.
+
+The experimental [workload guard](../geniex/thermal.py) was added **after** this event. It protects only processes launched through the guarded Qwen4 path. It does not repair platform cooling or apply to unrelated workloads. The private launcher runs its preflight before opening FastRPC, checks temperatures again before loading the model and rejects new requests at 68 °C. The guard checks 30 CPU, eight GPU and four NPU sensors. It requires a working user systemd CPU controller, pins the worker to one CPU per cluster and checks its actual quota.
+
+| Condition | Application behavior |
+|---|---|
+| A sensor is missing or invalid, or startup temperature is at least 60 °C | Refuse startup |
+| Normal operation | Limit total worker CPU time to 1.8 cores |
+| Any monitored sensor reaches 68 °C | Reduce to 0.6 cores until all readings fall to 58 °C or lower |
+| Any monitored sensor reaches 78 °C or monitoring fails | Request 0.2 cores and initiate shutdown. The server supervisor receives EOF so in-flight DSP work can drain. |
+
+The server guard expects a private supervisor that handles EOF gracefully. Do not wrap an arbitrary application and assume this behavior. An orderly shutdown can take time. Hardware thermal protection must stay enabled.
+
+Run `python3 -I geniex/test-thermal.py` for sensor, quota and shutdown simulations. A separate idle user-scope test on the laptop verified the real quotas, affinity and response to synthetic overheating. **Sustained inference with these controls has not been validated.** No server starts automatically.
