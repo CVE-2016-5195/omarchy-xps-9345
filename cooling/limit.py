@@ -16,8 +16,8 @@ SENSORS = ({f'cpu{i}-{j}-{end}-thermal' for i in range(3)
            | {f'gpuss-{i}-thermal' for i in range(8)}
            | {f'nsp{i}-thermal' for i in range(4)})
 # Entry temperature, release temperature in mC, limit in kHz.
-STEPS = [(0, 0, 2515200), (60000, 54000, 2188800), (66000, 60000, 1670400),
-         (71000, 64000, 1190400), (76000, 67000, 710400)]
+STEPS = [(0, 0, 2515200), (67000, 63000, 2188800), (69500, 66500, 1920000),
+         (71200, 67500, 1670400), (73000, 68000, 1190400), (76000, 69000, 710400)]
 COLD_SAMPLES = 20  # 5 seconds continuously cool to release ONE step
 
 

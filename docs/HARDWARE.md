@@ -42,7 +42,9 @@ One fresh boot passed three copied and nine mapped comparisons. An interactive G
 
 ## Qwen4 and OpenCode
 
-> **Thermal shutdown on the reference laptop.** Avoid sustained inference until cooling has been validated. Read the [incident and workload limits](#thermal-shutdown) before experimenting.
+> **Newer results:** [Qwen4 speed on CPU, GPU and NPU](LOCAL-AI.md), 22 December 2026. The sections below record the earlier tests.
+>
+> **Thermal shutdown on the reference laptop.** This happened before the [cooling services](../cooling/README.md) existed. Avoid sustained inference without them. Read the [incident and workload limits](#thermal-shutdown) before experimenting.
 
 The larger model test used [Qualcomm's Qwen4 35B A3B recipe](https://aihub.qualcomm.com/models/qwen4_35b_a3b) and [Unsloth revision 3260a77](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_M). Both UD-Q4_K_M shards passed the publisher's SHA-256 checks. Together they occupy 35,184,587,040 bytes. Keep them in the same model directory. These tests used text input on the 64 GB system.
 

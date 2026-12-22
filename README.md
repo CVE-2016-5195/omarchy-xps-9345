@@ -16,6 +16,9 @@ This project adds a keyboard-driven installer and read-only recovery option to a
 | Verify the first installed boot | [Hardware and boot checklist](POSTINSTALL.md) |
 | Try battery reporting and internal audio on an installed system | [Optional ADSP handoff and private staging](adsp/README.md) |
 | Build the NPU and dedicated disk unlock candidates | [Hardware support and verification](docs/HARDWARE.md) |
+| Fix half-speed memory on Snapdragon X | [One device tree node](memory/README.md) |
+| Keep the laptop cool under load | [CPU limits and early fans](cooling/README.md) |
+| Run Qwen4 locally | [What is fastest on CPU, GPU and NPU](docs/LOCAL-AI.md) |
 | Protect the installed Dell profiles during updates | [Pinned kernel and recovery](profiles/README.md) |
 | Prepare a public repository | [Review, privacy and release checklist](docs/RELEASE.md) |
 
@@ -25,7 +28,7 @@ The current profile requires Dell XPS 13 9345, kernel `7.3.6-47-omarchy`, EFI, E
 
 Other SSDs, partition layouts, keyboard layouts, kernel releases and XPS variants need a reviewed port. Stop on a mismatch. Do not remove the checks to get past one.
 
-## Reference laptop results, 21 December 2026
+## Reference laptop results, 21 and 22 December 2026
 
 The private build used Dell firmware 2.14.0, Omarchy 4.6.1 and kernel `7.3.6-47-omarchy`. Keep the recovery USB available. Avoid suspend and kernel upgrades until you have a tested recovery path.
 
@@ -41,8 +44,9 @@ The private build used Dell firmware 2.14.0, Omarchy 4.6.1 and kernel `7.3.6-47-
 | Local inference | GenieX v0.13.0 on CPU and Vulkan. Hexagon v73 passed a three-turn conversation with Qwen2.5 0.5B on a fresh hardware boot. Reconnecting crashed the compute DSP on two earlier boots. |
 | Local Qwen4 | [Qwen4 35B A3B](docs/HARDWARE.md#qwen4-and-opencode) answered on CPU and on CPU with Adreno. OpenCode streamed a local CPU response. Short CPU + GPU + NPU requests worked. A sustained OpenCode request triggered a CPU thermal shutdown. [See the safety notes](docs/HARDWARE.md#thermal-shutdown). |
 | Additional devices | Bluetooth LE discovery and backlight control passed. OV02C10 camera configuration succeeded. H.264 playback used software decoding. |
-| Alternate local inference | [ToRc on CPU with Qwen4 IQ3](docs/HARDWARE.md#alternate-qwen4-runtime-on-the-same-laptop) passed an OpenCode request. One 128-token Python sample reached 31.61 generated tokens/s. The final guarded retest reached 26.32. |
-| Cooling | [Daily CPU throttling and Dell EC reports](cooling/README.md) verified on the running laptop. Automatic startup after reboot and fan speeds remain unverified. |
+| Fastest local Qwen4 | [ToRc with the IQ3 model](docs/LOCAL-AI.md): about 30 tokens/s writing code. The NPU reads long prompts at 161–187 tokens/s, about twice the CPU. The GPU did not help. |
+| Memory speed | [One missing device tree node](memory/README.md) doubled multi-thread reads, from about 50 to 105–118 GB/s. Now the default on the reference laptop. Warm restarts untested. |
+| Cooling | [CPU limits, controller temperature reports and early fans](cooling/README.md) start automatically. Seven minutes of combined CPU and GPU load peaked at 72.4 °C. Fans work. No fan speed reading. |
 | Boot and updates | Daily profile booted from the internal SSD. Integrity and update preflight passed. Matching module restoration was rehearsed offline. Rescue boot and a full upgrade remain unverified. |
 | Shutdown | The live system sometimes left keyboard lights on after shutdown. |
 | Suspend | Resume coincided with a kernel CPU stall warning and several service watchdog timeouts. Services recovered. The cause remains under investigation. |

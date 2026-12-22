@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+/* Lets the memlat driver built into linux-omarchy start. Review against your own device tree first. */
+&{/firmware/scmi} {
+	protocol@80 {
+		reg = <0x80>;
+	};
+};

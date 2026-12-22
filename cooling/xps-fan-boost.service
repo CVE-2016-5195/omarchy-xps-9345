@@ -1,0 +1,36 @@
+[Unit]
+Description=Dell XPS 9345 early fan response while the CPU is hot
+ConditionKernelCommandLine=xps.daily=1
+ConditionKernelVersion=7.3.6-47-omarchy
+After=xps-ec-feed.service xps-thermal.service
+BindsTo=xps-ec-feed.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 -I /usr/local/lib/xps9345/cooling/boost.py full
+# Whatever ends the service, the driver goes back to reporting real temperatures.
+ExecStopPost=/bin/sh -c 'echo Y > /sys/module/xps_ec_feed/parameters/report'
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=xps-fan-boost
+WatchdogSec=3
+TimeoutStopSec=3
+Nice=-10
+OOMScoreAdjust=-700
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+DevicePolicy=closed
+DeviceAllow=char-i2c rw
+
+[Install]
+WantedBy=xps-ec-feed.service

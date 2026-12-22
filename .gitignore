@@ -3,6 +3,14 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/memory/
+!/memory/README.md
+!/memory/memlat.dtso
+!/npu/
+!/npu/clean-exit.c
+!/docs/LOCAL-AI.md
+!/cooling/boost.py
+!/cooling/xps-fan-boost.service
 !/COPYING.GPL-2
 !/POSTINSTALL.md
 !/SHA256SUMS

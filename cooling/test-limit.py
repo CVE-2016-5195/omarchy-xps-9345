@@ -11,12 +11,12 @@ step = m['step']
 
 class Tests(unittest.TestCase):
     def test_hot(self):
-        for value, tier in [(50000,0),(60000,1),(66000,2),(71000,3),(76000,4),(115000,4),(None,4)]:
+        for value, tier in [(50000,0),(66999,0),(67000,1),(69500,2),(71200,3),(73000,4),(76000,5),(115000,5),(None,5)]:
             self.assertEqual(step(0,0,value),(tier,0))
-        self.assertEqual(step(4,17,68000),(4,0))
-        self.assertEqual(step(4,18,50000),(4,19))
-        self.assertEqual(step(4,19,50000),(3,0))
-        self.assertEqual(step(2,17,78000),(4,0))
+        self.assertEqual(step(5,17,70000),(5,0))
+        self.assertEqual(step(5,19,50000),(4,0))
+        self.assertEqual(step(2,19,66500),(1,0))
+        self.assertEqual(step(2,17,78000),(5,0))
 
     def test_sensors(self):
         with tempfile.TemporaryDirectory() as d:
@@ -46,7 +46,7 @@ class Tests(unittest.TestCase):
                 (p/'scaling_driver').write_text('scmi')
                 (p/'cpuinfo_max_freq').write_text('3417600')
                 (p/'scaling_max_freq').write_text('3417600')
-                (p/'scaling_available_frequencies').write_text('710400 1190400 1670400 2188800 2515200 3417600')
+                (p/'scaling_available_frequencies').write_text('710400 1190400 1670400 1920000 2188800 2515200 3417600')
                 policies.append(m['Policy'](p))
             for _, _, cap in m['STEPS']:
                 m['apply'](policies,cap)
